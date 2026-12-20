@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"dagger/cosign/internal/dagger"
+	"strings"
 )
 
 // Cosign represents the cosign Dagger module type
@@ -24,7 +25,7 @@ func (f *Cosign) Sign(
 	// registry username
 	//+optional
 	registryUsername *string,
-	// name of the image
+	// registry password
 	//+optional
 	registryPassword *dagger.Secret,
 	// Docker config
@@ -32,18 +33,49 @@ func (f *Cosign) Sign(
 	dockerConfig *dagger.File,
 	// Cosign container image
 	//+optional
-	//+default="chainguard/cosign:latest"
+	//+default="ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d"
 	cosignImage *string,
 	// Cosign container image user
 	//+optional
 	//+default="nonroot"
 	cosignUser *string,
+	// Publish a .sig attachment for containers/image sigstoreSigned policies instead of an OCI bundle.
+	//+optional
+	sigstoreAttachment bool,
 	// Container image digests to sign
 	digests ...string,
 ) ([]string, error) {
+	cosign := dag.Container().
+		From(*cosignImage).
+		WithUser(*cosignUser).
+		WithEnvVariable("COSIGN_YES", "true").
+		WithSecretVariable("COSIGN_PASSWORD", &password).
+		WithSecretVariable("COSIGN_PRIVATE_KEY", &privateKey)
+	if dockerConfig != nil {
+		cosign = cosign.WithMountedFile(
+			"/home/nonroot/.docker/config.json",
+			dockerConfig,
+			dagger.ContainerWithMountedFileOpts{Owner: *cosignUser})
+	}
+
 	stdouts := []string{}
+	signed := make(map[string]string)
 	for _, d := range digests {
+		// Dagger can publish several tags of the same repository@digest.
+		if name, digest, ok := strings.Cut(d, "@"); ok {
+			if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+				d = name[:i] + "@" + digest
+			}
+		}
+		if stdout, ok := signed[d]; ok {
+			stdouts = append(stdouts, stdout)
+			continue
+		}
 		cmd := []string{"cosign", "sign", d, "--key", "env://COSIGN_PRIVATE_KEY"}
+		if sigstoreAttachment {
+			// Cosign 3's default signing config requires the new bundle format.
+			cmd = append(cmd, "--use-signing-config=false", "--new-bundle-format=false", "--registry-referrers-mode=legacy")
+		}
 		if registryUsername != nil && registryPassword != nil {
 			pwd, err := registryPassword.Plaintext(ctx)
 			if err != nil {
@@ -58,27 +90,12 @@ func (f *Cosign) Sign(
 				pwd,
 			)
 		}
-		cosign := dag.
-			Container().
-			From(*cosignImage).
-			WithUser(*cosignUser).
-			WithEnvVariable("COSIGN_YES", "true").
-			WithSecretVariable("COSIGN_PASSWORD", &password).
-			WithSecretVariable("COSIGN_PRIVATE_KEY", &privateKey).
-			WithExec(cmd)
-
-		if dockerConfig != nil {
-			cosign = cosign.WithMountedFile(
-				"/home/nonroot/.docker/config.json",
-				dockerConfig,
-				dagger.ContainerWithMountedFileOpts{Owner: *cosignUser})
-		}
-
-		stdout, err := cosign.Stdout(ctx)
+		stdout, err := cosign.WithExec(cmd).Stdout(ctx)
 		if err != nil {
 			return nil, err
 		}
 
+		signed[d] = stdout
 		stdouts = append(stdouts, stdout)
 	}
 
