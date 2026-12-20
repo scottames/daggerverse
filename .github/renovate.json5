@@ -6,4 +6,15 @@
   gomod: {
     enabled: false, // dagger should handle changes to go.mod/sum
   },
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: ['cosign/main.go'],
+      matchStrings: [
+        '//\\+default="(?<depName>ghcr\\.io/sigstore/cosign/cosign):(?<currentValue>v[\\d.]+)@(?<currentDigest>sha256:[a-f0-9]{64})"',
+      ],
+      datasourceTemplate: 'docker',
+      versioningTemplate: 'docker',
+    },
+  ],
 }
