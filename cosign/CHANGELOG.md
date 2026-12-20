@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0](https://github.com/scottames/daggerverse/compare/cosign/v0.0.7...cosign/v0.1.0) (2026-12-20)
+
+
+### Updates & Misc Chores
+
+* **deps:** update ⬆️ dagger to v0.21.10 ([#154](https://github.com/scottames/daggerverse/issues/154)) ([fa76525](https://github.com/scottames/daggerverse/commit/fa76525b09e2165ab29572cdb199e4df0fed2593))
+* **deps:** update ⬆️ dagger to v0.21.12 ([#160](https://github.com/scottames/daggerverse/issues/160)) ([32bcd6e](https://github.com/scottames/daggerverse/commit/32bcd6e65542b7b96bda860948dea87dac7d2201))
+
+
+### Features
+
+* **cosign:** support signatures for Fedora container policies ([#164](https://github.com/scottames/daggerverse/issues/164)) ([0f6fe33](https://github.com/scottames/daggerverse/commit/0f6fe33ad240d1091f9d46e69bc3ae5f8b1d927a))
+
 ## [0.0.7](https://github.com/scottames/daggerverse/compare/cosign/v0.0.6...cosign/v0.0.7) (2026-06-08)
 
 
